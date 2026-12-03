@@ -32,7 +32,7 @@ Exemple, document de 3 pages, tas « A » (1 copie) puis tas « B » (2 copies),
 ### Fichiers
 
 - `pdf_builder.py` assemble le PDF. Il ne connaît pas l'interface. PyMuPDF série 1 (`pymupdf>=1.24,<2`) copie les pages, règle la rotation et dessine la mention. La police est `fonts/DejaVuSans.ttf`, emportée dans l'exécutable ; les chemins système restent un secours. La série 2 du paquet installe en plus un moteur d'analyse de mise en page : elle n'est pas utilisée.
-- `app.py` est la fenêtre tkinter. La génération tourne hors du fil de l'interface. Le résumé de pages appelle `output_page_count`.
+- `app.py` est la fenêtre tkinter. On y ajoute plusieurs PDF, et chaque tas choisit le sien. La génération tourne hors du fil de l'interface. Le résumé de pages appelle `output_page_count`.
 - `tests/test_pdf_builder.py` vérifie l'ordre des pages, les feuilles, le remplissage, les formats et la rotation.
 - `requirements.txt` fixe la série 1 de PyMuPDF. Tkinter vient du paquet système `python3-tk`.
 
@@ -75,3 +75,7 @@ Ubuntu n'utilise pas le Python de `setup-python`, compilé sans Tcl/Tk. Il insta
 ### 2026-12-03 — Premier build GitHub
 
 L'AppImage s'est construite (environ 38 Mo, artefact du run). L'exe Windows non : le test d'un PDF illisible laissait le fichier verrouillé, et la suppression du dossier temporaire échouait. `gc.collect()` après l'échec d'ouverture, et un nettoyage de test qui ignore ce verrou, corrigent ça. La publication n'a pas eu lieu, elle attend les deux fichiers.
+
+### 2026-12-03 — Plusieurs PDF
+
+Chaque tas porte son fichier et son nombre de pages. `build_pdf` ouvre chaque chemin une seule fois, donc les copies d'un même PDF restent des références. La feuille de séparation prend le format de la première page de ce fichier. La fenêtre a une liste de documents et, sur chaque ligne de tas, une liste déroulante. Vingt tests passent, dont deux fichiers de longueurs différentes et deux contenus distincts. La fenêtre a été ouverte : sans PDF le résumé le dit, deux tas (3 pages puis 1 page en deux exemplaires) annoncent 10 pages, retirer un fichier ramène les tas au premier restant.

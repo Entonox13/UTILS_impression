@@ -1,6 +1,6 @@
 # Préparation d'impression
 
-Ce programme prépare l'impression de plusieurs exemplaires d'un même PDF, rangés en piles. Vous indiquez le nombre de piles et le nombre d'exemplaires dans chacune. Il enregistre un nouveau PDF, prêt à être imprimé en recto-verso. Il n'envoie rien à l'imprimante.
+Ce programme prépare l'impression de plusieurs documents, rangés en piles. Vous ajoutez les PDF de la journée, puis, pour chaque pile, vous choisissez le fichier, le nombre d'exemplaires et éventuellement un nom. Il enregistre un nouveau PDF, prêt à être imprimé en recto-verso. Il n'envoie rien à l'imprimante.
 
 ## Télécharger
 
@@ -24,18 +24,18 @@ chmod +x Preparation-impression-x86_64.AppImage
 
 ### Ce que vous préparez
 
-Une **pile** est un groupe d'exemplaires que vous voulez retrouver ensemble à la sortie de l'imprimante. Chaque pile a son propre nombre d'exemplaires. Un exemplaire, c'est le document entier, de la première page à la dernière, répété autant de fois que demandé.
+Une **pile** est un groupe d'exemplaires que vous voulez retrouver ensemble à la sortie de l'imprimante. Chaque pile a son document et son nombre d'exemplaires. Le même PDF peut servir à plusieurs piles. Un exemplaire, c'est le document choisi, de la première page à la dernière, répété autant de fois que demandé.
 
 Le PDF produit est fait pour une impression **recto-verso**. Une feuille de papier correspond à deux pages du fichier : le recto, puis le verso. Imprimez le résultat en recto-verso. En recto seul, les feuilles de séparation et l'enchaînement des pages ne tombent plus juste.
 
 ### La fenêtre
 
-1. **Parcourir…** et choisir le PDF à imprimer. Le nombre de pages du document s'affiche.
+1. **Ajouter des PDF…** pour les documents de la journée. Chaque fichier affiche son nombre de pages. **Retirer** enlève le document sélectionné.
 2. Choisir comment séparer les piles.
 3. Indiquer le **nombre de piles**. Une ligne apparaît pour chacune.
-4. Sur chaque ligne, indiquer le **nombre d'exemplaires**. En mode feuille, la **mention** est le nom imprimé sur la feuille qui précède cette pile. Une mention vide laisse cette feuille blanche.
+4. Sur chaque ligne, choisir le **fichier**, puis le **nombre d'exemplaires**. En mode feuille, la **mention** est le nom imprimé sur la feuille qui précède cette pile. Une mention vide laisse cette feuille blanche.
 5. Le résumé annonce combien de pages aura le fichier.
-6. **Générer le PDF…** propose d'enregistrer `nom_original_impression.pdf`.
+6. **Générer le PDF…** propose d'enregistrer le résultat. Avec un seul document, le nom proposé est `nom_original_impression.pdf`. Avec plusieurs documents, c'est `impression.pdf`.
 
 ### Séparer les piles par une feuille
 
@@ -43,7 +43,7 @@ Une feuille entière est placée devant chaque pile, y compris la première. Le 
 
 Les exemplaires d'une même pile se suivent sans feuille blanche entre eux. Si le document a un nombre impair de pages, l'exemplaire suivant commence au verso du précédent. La pile suivante, elle, commence toujours sur une feuille neuve.
 
-Exemple. Un document de 3 pages, une pile « Accueil » d'un exemplaire, puis une pile « Atelier » de deux exemplaires :
+Exemple. Le sujet du cours (3 pages), une pile « Accueil » d'un exemplaire, puis les exercices (un autre PDF), une pile « Atelier » de deux exemplaires :
 
 - une feuille marquée Accueil
 - l'exemplaire Accueil

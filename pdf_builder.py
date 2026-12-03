@@ -48,7 +48,9 @@ class Mode(Enum):
 @dataclass(frozen=True)
 class Stack:
     copies: int
+    pages: int
     name: str = ""
+    source: Path | None = None
 
 
 def parse_stacks(stacks: Sequence[Stack]) -> list[Stack]:
@@ -61,14 +63,22 @@ def parse_stacks(stacks: Sequence[Stack]) -> list[Stack]:
         copies = stack.copies
         if isinstance(copies, bool) or not isinstance(copies, int) or copies < 1:
             raise PdfBuildError(f"Le tas {index} doit avoir au moins une copie.")
-        parsed.append(Stack(copies=copies, name=stack.name or ""))
+        pages = stack.pages
+        if isinstance(pages, bool) or not isinstance(pages, int) or pages < 1:
+            raise PdfBuildError(f"Le tas {index} n'a aucune page.")
+        parsed.append(
+            Stack(
+                copies=copies,
+                pages=pages,
+                name=stack.name or "",
+                source=None if stack.source is None else Path(stack.source),
+            )
+        )
     return parsed
 
 
-def output_page_count(source_pages: int, stacks: Sequence[Stack], mode: Mode) -> int:
-    """Nombre de pages du PDF produit, sans ouvrir le fichier source."""
-    if source_pages < 1:
-        raise PdfBuildError("Le PDF ne contient aucune page.")
+def output_page_count(stacks: Sequence[Stack], mode: Mode) -> int:
+    """Nombre de pages du PDF produit, sans ouvrir les fichiers sources."""
     stacks = parse_stacks(stacks)
     if not isinstance(mode, Mode):
         raise PdfBuildError("Mode de séparation inconnu.")
@@ -77,7 +87,7 @@ def output_page_count(source_pages: int, stacks: Sequence[Stack], mode: Mode) ->
     for index, stack in enumerate(stacks):
         if mode is Mode.SEPARATOR:
             total += 2
-        total += source_pages * stack.copies
+        total += stack.pages * stack.copies
         if index != last and total % 2 == 1:
             total += 1
     return total
@@ -92,7 +102,6 @@ def source_page_count(source: Path | str) -> int:
 
 
 def build_pdf(
-    source: Path | str,
     stacks: Sequence[Stack],
     mode: Mode,
     dest: Path | str,
@@ -102,30 +111,31 @@ def build_pdf(
     if not isinstance(mode, Mode):
         raise PdfBuildError("Mode de séparation inconnu.")
 
-    source_path = Path(source)
     dest_path = Path(dest)
-    if source_path.is_file() and dest_path.exists() and source_path.resolve() == dest_path.resolve():
-        raise PdfBuildError("Enregistrez le résultat sous un autre nom que le fichier source.")
     if not dest_path.parent.exists():
         raise PdfBuildError("Dossier de destination introuvable.")
+    if dest_path.exists() and _same_as_source(dest_path, stacks):
+        raise PdfBuildError("Enregistrez le résultat sous un autre nom que le fichier source.")
 
-    src = _open_source(source_path)
+    documents: dict[Path, pymupdf.Document] = {}
     out = pymupdf.open()
     try:
-        if src.page_count < 1:
-            raise PdfBuildError("Le PDF ne contient aucune page.")
-        separator_size = _visual_size(src[0])
+        for index, stack in enumerate(stacks, start=1):
+            if stack.source is None:
+                raise PdfBuildError(f"Le tas {index} n'a pas de fichier.")
         needs_font = mode is Mode.SEPARATOR and any(stack.name.strip() for stack in stacks)
         font_file = _font_file() if needs_font else None
         last = len(stacks) - 1
         for index, stack in enumerate(stacks):
+            source = _document_for(documents, index + 1, stack)
             if mode is Mode.SEPARATOR:
+                separator_size = _visual_size(source[0])
                 _add_blank(out, separator_size)
                 _draw_mention(out[-1], stack.name, font_file)
                 _add_blank(out, separator_size)
             rotate = mode is Mode.ROTATE and index % 2 == 1
             for _copy in range(stack.copies):
-                _append_document(out, src, rotate)
+                _append_document(out, source, rotate)
             if index != last and out.page_count % 2 == 1:
                 _add_blank(out, _visual_size(out[-1]))
         page_count = out.page_count
@@ -133,7 +143,41 @@ def build_pdf(
         return page_count
     finally:
         out.close()
-        src.close()
+        for document in documents.values():
+            document.close()
+
+
+def _same_as_source(dest: Path, stacks: Sequence[Stack]) -> bool:
+    resolved = dest.resolve()
+    for stack in stacks:
+        if stack.source is None:
+            continue
+        path = Path(stack.source)
+        if path.is_file() and path.resolve() == resolved:
+            return True
+    return False
+
+
+def _document_for(
+    documents: dict[Path, pymupdf.Document],
+    stack_number: int,
+    stack: Stack,
+) -> pymupdf.Document:
+    path = Path(stack.source) if stack.source is not None else None
+    if path is None:
+        raise PdfBuildError(f"Le tas {stack_number} n'a pas de fichier.")
+    if not path.is_file():
+        raise PdfBuildError(f"Tas {stack_number} : fichier introuvable.")
+    key = path.resolve()
+    cached = documents.get(key)
+    if cached is not None:
+        return cached
+    try:
+        document = _open_source(path)
+    except PdfBuildError as exc:
+        raise PdfBuildError(f"Tas {stack_number} : {exc}") from exc
+    documents[key] = document
+    return document
 
 
 def _open_source(source: Path | str) -> pymupdf.Document:

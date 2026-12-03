@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -18,22 +19,26 @@ from pdf_builder import (
 )
 
 
+@dataclass
+class _Source:
+    path: Path
+    pages: int
+
+
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Préparation d'impression")
-        self.minsize(680, 520)
-        self.geometry("760x580")
+        self.minsize(820, 560)
+        self.geometry("920x640")
 
-        self.source_path: Path | None = None
-        self.source_pages: int | None = None
+        self.sources: list[_Source] = []
         self._rows: list[dict] = []
         self._syncing = False
         self._generating = False
 
         self.mode = tk.StringVar(value=Mode.SEPARATOR.value)
         self.stack_count = tk.StringVar(value="1")
-        self.file_var = tk.StringVar()
 
         self._build()
         self._sync_rows()
@@ -41,19 +46,20 @@ class App(tk.Tk):
     def _build(self) -> None:
         root = ttk.Frame(self, padding=12)
         root.pack(fill="both", expand=True)
-        root.columnconfigure(1, weight=1)
+        root.columnconfigure(0, weight=1)
 
-        ttk.Label(root, text="Fichier PDF").grid(row=0, column=0, sticky="w")
-        ttk.Entry(root, textvariable=self.file_var, state="readonly").grid(
-            row=0, column=1, sticky="ew", padx=(8, 8)
-        )
-        ttk.Button(root, text="Parcourir…", command=self._choose_file).grid(row=0, column=2)
-
-        self.doc_label = ttk.Label(root, text="Aucun fichier")
-        self.doc_label.grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 8))
+        docs = ttk.LabelFrame(root, text="Documents", padding=8)
+        docs.grid(row=0, column=0, sticky="ew")
+        docs.columnconfigure(0, weight=1)
+        buttons = ttk.Frame(docs)
+        buttons.grid(row=0, column=0, sticky="w")
+        ttk.Button(buttons, text="Ajouter des PDF…", command=self._add_files).pack(side="left")
+        ttk.Button(buttons, text="Retirer", command=self._remove_file).pack(side="left", padx=(8, 0))
+        self.source_list = tk.Listbox(docs, height=4, exportselection=False)
+        self.source_list.grid(row=1, column=0, sticky="ew", pady=(8, 0))
 
         mode_frame = ttk.LabelFrame(root, text="Mode de séparation", padding=8)
-        mode_frame.grid(row=2, column=0, columnspan=3, sticky="ew")
+        mode_frame.grid(row=1, column=0, sticky="ew", pady=(8, 0))
         ttk.Radiobutton(
             mode_frame,
             text="Feuille de séparation",
@@ -70,7 +76,7 @@ class App(tk.Tk):
         ).pack(side="left")
 
         count_row = ttk.Frame(root)
-        count_row.grid(row=3, column=0, columnspan=3, sticky="w", pady=8)
+        count_row.grid(row=2, column=0, sticky="w", pady=8)
         ttk.Label(count_row, text="Nombre de tas").pack(side="left")
         self.stack_spin = ttk.Spinbox(
             count_row,
@@ -85,14 +91,15 @@ class App(tk.Tk):
         self.stack_spin.bind("<Return>", lambda _event: self._sync_rows())
 
         header = ttk.Frame(root)
-        header.grid(row=4, column=0, columnspan=3, sticky="ew")
-        ttk.Label(header, text="Tas", width=8).pack(side="left")
-        ttk.Label(header, text="Copies", width=10).pack(side="left")
+        header.grid(row=3, column=0, sticky="ew")
+        ttk.Label(header, text="Tas", width=6).pack(side="left")
+        ttk.Label(header, text="Copies", width=8).pack(side="left")
+        ttk.Label(header, text="Fichier", width=28).pack(side="left", padx=(8, 0))
         ttk.Label(header, text="Mention").pack(side="left", padx=8)
 
         list_wrap = ttk.Frame(root)
-        list_wrap.grid(row=5, column=0, columnspan=3, sticky="nsew")
-        root.rowconfigure(5, weight=1)
+        list_wrap.grid(row=4, column=0, sticky="nsew")
+        root.rowconfigure(4, weight=1)
         self.canvas = tk.Canvas(list_wrap, highlightthickness=0, height=220)
         scroll = ttk.Scrollbar(list_wrap, orient="vertical", command=self.canvas.yview)
         self.rows_frame = ttk.Frame(self.canvas)
@@ -111,12 +118,12 @@ class App(tk.Tk):
         ttk.Label(
             root,
             text="Prévu pour une impression recto-verso : une feuille = deux pages.",
-        ).grid(row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
+        ).grid(row=5, column=0, sticky="w", pady=(8, 0))
         self.summary = ttk.Label(root, text="")
-        self.summary.grid(row=7, column=0, columnspan=3, sticky="w", pady=(4, 8))
+        self.summary.grid(row=6, column=0, sticky="w", pady=(4, 8))
 
         actions = ttk.Frame(root)
-        actions.grid(row=8, column=0, columnspan=3, sticky="ew")
+        actions.grid(row=7, column=0, sticky="ew")
         self.generate_btn = ttk.Button(actions, text="Générer le PDF…", command=self._generate)
         self.generate_btn.pack(side="left")
         self.status = ttk.Label(actions, text="")
@@ -132,23 +139,78 @@ class App(tk.Tk):
             return
         self.canvas.yview_scroll(-1 if event.num == 4 else 1, "units")
 
-    def _choose_file(self) -> None:
-        path = filedialog.askopenfilename(
-            title="Choisir le PDF",
+    def _add_files(self) -> None:
+        chosen = filedialog.askopenfilenames(
+            title="Ajouter des PDF",
             filetypes=[("PDF", "*.pdf"), ("Tous les fichiers", "*.*")],
         )
-        if not path:
+        if not chosen:
             return
-        try:
-            pages = source_page_count(path)
-        except PdfBuildError as exc:
-            messagebox.showerror("PDF inutilisable", str(exc))
+        known = {item.path.resolve() for item in self.sources}
+        errors: list[str] = []
+        for raw in chosen:
+            path = Path(raw)
+            try:
+                resolved = path.resolve()
+            except OSError:
+                resolved = path
+            if resolved in known:
+                continue
+            try:
+                pages = source_page_count(path)
+            except PdfBuildError as exc:
+                errors.append(f"{path.name} : {exc}")
+                continue
+            self.sources.append(_Source(path=path, pages=pages))
+            known.add(resolved)
+        self._refresh_sources()
+        if errors:
+            messagebox.showerror("PDF inutilisable", "\n".join(errors))
+
+    def _remove_file(self) -> None:
+        selection = self.source_list.curselection()
+        if not selection:
+            self.status.configure(text="Sélectionnez un document à retirer.")
             return
-        self.source_path = Path(path)
-        self.source_pages = pages
-        self.file_var.set(str(self.source_path))
-        label = "page" if pages == 1 else "pages"
-        self.doc_label.configure(text=f"Document : {pages} {label}")
+        del self.sources[selection[0]]
+        self.status.configure(text="")
+        self._refresh_sources()
+
+    def _source_label(self, source: _Source) -> str:
+        same_name = sum(item.path.name == source.path.name for item in self.sources)
+        leaf = source.path.name
+        if same_name > 1:
+            leaf = f"{source.path.parent.name}/{source.path.name}"
+        page_word = "page" if source.pages == 1 else "pages"
+        return f"{leaf} ({source.pages} {page_word})"
+
+    def _label_for_path(self, path: Path | None) -> str:
+        if path is None:
+            return ""
+        for source in self.sources:
+            if source.path == path:
+                return self._source_label(source)
+        return ""
+
+    def _path_for_label(self, label: str) -> Path | None:
+        for source in self.sources:
+            if self._source_label(source) == label:
+                return source.path
+        return None
+
+    def _refresh_sources(self) -> None:
+        self.source_list.delete(0, "end")
+        for source in self.sources:
+            page_word = "page" if source.pages == 1 else "pages"
+            self.source_list.insert("end", f"{source.path.name} — {source.pages} {page_word}")
+        labels = [self._source_label(source) for source in self.sources]
+        fallback = self.sources[0].path if self.sources else None
+        known = {source.path for source in self.sources}
+        for row in self._rows:
+            row["source"]["values"] = labels
+            if row["source_path"] not in known:
+                row["source_path"] = fallback
+            row["source_var"].set(self._label_for_path(row["source_path"]))
         self._refresh_summary()
 
     def _current_mode(self) -> Mode:
@@ -178,7 +240,8 @@ class App(tk.Tk):
         self._syncing = True
         try:
             previous = [
-                (row["copies_var"].get(), row["name_var"].get()) for row in self._rows
+                (row["copies_var"].get(), row["name_var"].get(), row["source_path"])
+                for row in self._rows
             ]
             if count == len(self._rows) and self._rows:
                 self._refresh_summary()
@@ -187,31 +250,71 @@ class App(tk.Tk):
                 child.destroy()
             self._rows.clear()
             names_enabled = self._current_mode() is Mode.SEPARATOR
+            default_source = self.sources[0].path if self.sources else None
             for index in range(count):
-                copies, name = previous[index] if index < len(previous) else ("1", "")
-                self._add_row(index + 1, copies, name, names_enabled)
+                if index < len(previous):
+                    copies, name, source_path = previous[index]
+                else:
+                    copies, name = "1", ""
+                    source_path = previous[-1][2] if previous else default_source
+                self._add_row(index + 1, copies, name, source_path, names_enabled)
             self._refresh_summary()
         finally:
             self._syncing = False
 
-    def _add_row(self, number: int, copies: str, name: str, names_enabled: bool) -> None:
+    def _add_row(
+        self,
+        number: int,
+        copies: str,
+        name: str,
+        source_path: Path | None,
+        names_enabled: bool,
+    ) -> None:
         frame = ttk.Frame(self.rows_frame)
         frame.pack(fill="x", pady=2)
-        ttk.Label(frame, text=str(number), width=8).pack(side="left")
+        ttk.Label(frame, text=str(number), width=6).pack(side="left")
         copies_var = tk.StringVar(value=copies or "1")
-        spin = ttk.Spinbox(frame, from_=1, to=9999, width=8, textvariable=copies_var)
+        spin = ttk.Spinbox(frame, from_=1, to=9999, width=6, textvariable=copies_var)
         spin.pack(side="left")
         spin.configure(command=lambda: self.after_idle(self._refresh_summary))
         spin.bind("<KeyRelease>", lambda _event: self._refresh_summary())
+        source_var = tk.StringVar(value=self._label_for_path(source_path))
+        combo = ttk.Combobox(
+            frame,
+            textvariable=source_var,
+            state="readonly",
+            width=32,
+            values=[self._source_label(source) for source in self.sources],
+        )
+        combo.pack(side="left", padx=(8, 0))
         name_var = tk.StringVar(value=name)
-        entry = ttk.Entry(frame, textvariable=name_var, width=36)
+        entry = ttk.Entry(frame, textvariable=name_var, width=24)
         entry.pack(side="left", padx=8, fill="x", expand=True)
         if not names_enabled:
             entry.configure(state="disabled")
         entry.bind("<KeyRelease>", lambda _event: self._refresh_summary())
-        self._rows.append(
-            {"copies_var": copies_var, "name_var": name_var, "name": entry}
-        )
+        row = {
+            "copies_var": copies_var,
+            "name_var": name_var,
+            "name": entry,
+            "source_var": source_var,
+            "source": combo,
+            "source_path": source_path,
+        }
+        combo.bind("<<ComboboxSelected>>", lambda _event, current=row: self._choose_row_source(current))
+        self._rows.append(row)
+
+    def _choose_row_source(self, row: dict) -> None:
+        row["source_path"] = self._path_for_label(row["source_var"].get())
+        self._refresh_summary()
+
+    def _source_for(self, path: Path | None) -> _Source | None:
+        if path is None:
+            return None
+        for source in self.sources:
+            if source.path == path:
+                return source
+        return None
 
     def _stacks(self) -> list[Stack]:
         stacks: list[Stack] = []
@@ -220,11 +323,19 @@ class App(tk.Tk):
             raw = row["copies_var"].get().strip()
             if not raw.isdigit() or int(raw) < 1:
                 raise PdfBuildError(f"Le tas {index} doit avoir au moins une copie.")
+            source = self._source_for(row["source_path"])
+            if source is None:
+                raise PdfBuildError(f"Le tas {index} n'a pas de fichier.")
             name = row["name_var"].get() if use_names else ""
-            stacks.append(Stack(copies=int(raw), name=name))
+            stacks.append(
+                Stack(copies=int(raw), pages=source.pages, name=name, source=source.path)
+            )
         return stacks
 
     def _refresh_summary(self) -> None:
+        if not self.sources:
+            self.summary.configure(text="Ajoutez au moins un PDF.")
+            return
         try:
             stacks = self._stacks()
         except PdfBuildError as exc:
@@ -232,16 +343,8 @@ class App(tk.Tk):
             return
         copies = sum(stack.copies for stack in stacks)
         copy_word = "copie" if copies == 1 else "copies"
-        if self.source_pages is None:
-            self.summary.configure(
-                text=(
-                    f"{len(stacks)} tas, {copies} {copy_word}. "
-                    "Choisissez un PDF pour connaître le nombre de pages."
-                )
-            )
-            return
         try:
-            pages = output_page_count(self.source_pages, stacks, self._current_mode())
+            pages = output_page_count(stacks, self._current_mode())
         except PdfBuildError as exc:
             self.summary.configure(text=str(exc))
             return
@@ -250,22 +353,35 @@ class App(tk.Tk):
             text=f"{len(stacks)} tas, {copies} {copy_word}, {pages} {page_word} en sortie"
         )
 
+    def _suggested_name(self, stacks: list[Stack]) -> tuple[str, str]:
+        sources = []
+        for stack in stacks:
+            if stack.source is not None and stack.source not in sources:
+                sources.append(stack.source)
+        folder = str(sources[0].parent) if sources else str(Path.home())
+        if len(self.sources) > 1:
+            return "impression.pdf", folder
+        if sources:
+            return f"{sources[0].stem}_impression.pdf", folder
+        return "impression.pdf", folder
+
     def _generate(self) -> None:
         if self._generating:
             return
-        if self.source_path is None:
-            messagebox.showerror("Fichier manquant", "Choisissez un PDF à imprimer.")
+        if not self.sources:
+            messagebox.showerror("Fichier manquant", "Ajoutez au moins un PDF.")
             return
         try:
             stacks = self._stacks()
         except PdfBuildError as exc:
             messagebox.showerror("Tas invalides", str(exc))
             return
+        initialfile, initialdir = self._suggested_name(stacks)
         dest = filedialog.asksaveasfilename(
             title="Enregistrer le PDF",
             defaultextension=".pdf",
-            initialfile=f"{self.source_path.stem}_impression.pdf",
-            initialdir=str(self.source_path.parent),
+            initialfile=initialfile,
+            initialdir=initialdir,
             filetypes=[("PDF", "*.pdf")],
         )
         if not dest:
@@ -275,14 +391,14 @@ class App(tk.Tk):
         self.status.configure(text="Génération…")
         thread = threading.Thread(
             target=self._worker,
-            args=(self.source_path, stacks, self._current_mode(), dest),
+            args=(stacks, self._current_mode(), dest),
             daemon=True,
         )
         thread.start()
 
-    def _worker(self, source: Path, stacks: list[Stack], mode: Mode, dest: str) -> None:
+    def _worker(self, stacks: list[Stack], mode: Mode, dest: str) -> None:
         try:
-            count = build_pdf(source, stacks, mode, dest)
+            count = build_pdf(stacks, mode, dest)
         except PdfBuildError as exc:
             self.after(0, lambda message=str(exc): self._failed(message))
             return
