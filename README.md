@@ -43,7 +43,7 @@ Une feuille entière est placée devant chaque pile, y compris la première. Le 
 
 Les exemplaires d'une même pile se suivent sans feuille blanche entre eux. Si le document a un nombre impair de pages, l'exemplaire suivant commence au verso du précédent.
 
-Un document d'une seule page est un recto. Chaque exemplaire a alors son verso blanc, et l'exemplaire suivant commence sur une feuille neuve. Rien n'est ajouté après le dernier exemplaire du fichier : l'imprimante laisse ce verso vide.
+Un document d'une seule page est un recto. Chaque exemplaire a alors son verso blanc, et ce qui suit commence sur une feuille neuve. S'il y a une pile après, ce verso blanc est là : la feuille de séparation de la pile suivante ne se retrouve pas au dos de l'exemplaire. Seule la dernière page de tout le fichier n'a rien derrière elle. L'imprimante laisse ce dernier verso vide.
 
 La pile suivante commence toujours sur une feuille neuve.
 
