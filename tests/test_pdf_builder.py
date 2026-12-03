@@ -14,6 +14,8 @@ import pymupdf
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pdf_builder import (  # noqa: E402
+    A3_SIZE,
+    A4_SIZE,
     Mode,
     PdfBuildError,
     Stack,
@@ -93,7 +95,7 @@ class OutputPageCountTests(unittest.TestCase):
     def test_rejects_stack_without_pages(self) -> None:
         with self.assertRaises(PdfBuildError) as caught:
             output_page_count([Stack(copies=1, pages=0)], Mode.SEPARATOR)
-        self.assertIn("tas 1", str(caught.exception).lower())
+        self.assertIn("pile 1", str(caught.exception).lower())
 
 
 class BuildPdfTests(unittest.TestCase):
@@ -207,6 +209,20 @@ class BuildPdfTests(unittest.TestCase):
         dest = self.dir / "sortie.pdf"
         build_pdf([stack(1, 1, source=source), stack(1, 1, source=source)], Mode.ROTATE, dest)
         self.assertEqual(_rotations(dest), [90, 0, 270])
+
+    def test_forced_separator_size_leaves_content_unchanged(self) -> None:
+        source = self._source("petit.pdf", [(120, 120)], ["AAA"])
+        stacks = [stack(1, 1, "Fiche", source)]
+        for mode, sheet in ((Mode.SEPARATOR_A4, A4_SIZE), (Mode.SEPARATOR_A3, A3_SIZE)):
+            dest = self.dir / f"sortie-{mode.value}.pdf"
+            count = build_pdf(stacks, mode, dest)
+            self.assertEqual(count, output_page_count(stacks, Mode.SEPARATOR))
+            self.assertEqual(_tokens(dest)[0], "Fiche")
+            sizes = _sizes(dest)
+            for actual in sizes[:2]:
+                self.assertAlmostEqual(actual[0], sheet[0], places=2)
+                self.assertAlmostEqual(actual[1], sheet[1], places=2)
+            self.assertEqual(sizes[2], (120, 120))
 
     def test_pad_uses_last_content_size_separator_uses_first(self) -> None:
         source = self._source(

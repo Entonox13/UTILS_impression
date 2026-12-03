@@ -11,10 +11,10 @@ Notes de développement et journal. Le [README](README.md) décrit le produit. C
 - Le nombre de copies est propre à chaque tas. Une copie est le document entier, pages dans l'ordre d'origine, répétée telle quelle (ABC ABC, pas AA BB CC).
 - Les copies d'un document de plusieurs pages se suivent sans page vide. Si ce document a un nombre impair de pages, la copie suivante commence au verso de la précédente.
 - Un document d'une seule page est un recto. Chaque copie est suivie d'un verso blanc, au format de cette page, sauf après la toute dernière page du fichier produit.
-- Mode feuille : une feuille de séparation devant chaque tas, y compris le premier. Mention centrée au recto, verso blanc. Mention vide ou composée d'espaces = feuille entièrement blanche.
+- Modes feuille : une feuille de séparation devant chaque tas, y compris le premier. Mention centrée au recto, verso blanc. Mention vide ou composée d'espaces = feuille entièrement blanche. Le format de cette feuille est, selon le mode, l'A4 portrait, l'A3 portrait, ou la première page du PDF du tas. Les pages du document ne changent pas de taille.
 - Mode rotation : pas de feuille de séparation. Tas 1, 3, 5… dans le sens d'origine. Tas 2, 4, 6… : 180° ajoutés à la rotation déjà portée par chaque page. Les champs de mention sont inactifs.
 - Un tas suivant commence toujours sur un nouveau recto. Si le tas courant se termine sur un recto, une page blanche est ajoutée : c'est le verso de la dernière page de contenu, au même format que cette page. Rien n'est ajouté après le dernier tas.
-- La feuille de séparation a le format visuel de la première page du PDF source.
+- En mode « selon la première page », la feuille de séparation a le format visuel de la première page du PDF source. En A4 ou A3, les deux pages de la feuille ont la taille ISO portrait (210 × 297 mm, ou 297 × 420 mm).
 - Le fichier produit ne remplace pas le PDF source.
 - Au plus 99 tas. Chaque tas a au moins une copie.
 
@@ -22,7 +22,7 @@ Notes de développement et journal. Le [README](README.md) décrit le produit. C
 
 `output_page_count` et `build_pdf` appliquent la même règle. Pour chaque tas, dans l'ordre :
 
-1. En mode feuille, ajouter deux pages (recto de mention, verso blanc).
+1. En mode feuille, ajouter deux pages (recto de mention, verso blanc), au format choisi par le mode.
 2. Ajouter Y fois toutes les pages du document. En mode rotation, tourner ces pages de 180° lorsque le tas est pair (2, 4, 6…). Si le document n'a qu'une page, ajouter un verso blanc après chaque copie tant qu'une page suit dans le fichier.
 3. Si le document a plusieurs pages, qu'un autre tas suit et que le nombre de pages écrites est impair, ajouter une page blanche.
 
@@ -84,3 +84,7 @@ Chaque tas porte son fichier et son nombre de pages. `build_pdf` ouvre chaque ch
 ### 2026-12-03 — Document d'un seul recto
 
 Deux copies d'un PDF d'une page tombaient au recto et au verso de la même feuille. Chaque copie d'un document d'une page est maintenant suivie d'un verso blanc, sauf après la dernière page du fichier. Le décompte et l'assemblage suivent la même règle. Deux tests couvrent trois copies avec feuille de séparation, et deux copies en rotation sans page blanche finale.
+
+### 2026-12-03 — Feuilles de séparation A4 et A3
+
+Quatre modes : séparation A4, séparation A3, séparation au format de la première page, retournement 180°. Seules les deux pages de la feuille de séparation prennent le format forcé. Le décompte de pages est le même pour les trois modes à feuille. Les mentions restent saisissables dans ces trois modes.

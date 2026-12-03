@@ -1,10 +1,10 @@
-"""Assemblage d'un PDF d'impression recto-verso en tas.
+"""Assemblage d'un PDF d'impression recto-verso en piles.
 
 Une feuille physique occupe deux pages consécutives : le recto est une page
 impaire (1, 3, 5…), le verso la page paire qui suit. Les copies d'un document
 de plusieurs pages s'enchaînent sans page vide. Un document d'une seule page
 est un recto : chaque copie, sauf la toute dernière du fichier, est suivie
-d'un verso blanc. Un tas suivant commence toujours sur un recto.
+d'un verso blanc. Une pile suivante commence toujours sur un recto.
 """
 
 from __future__ import annotations
@@ -42,9 +42,20 @@ class PdfBuildError(Exception):
     """Erreur explicable à l'utilisateur, message en français."""
 
 
+_POINT_PER_MM = 72 / 25.4
+A4_SIZE = (210 * _POINT_PER_MM, 297 * _POINT_PER_MM)
+A3_SIZE = (297 * _POINT_PER_MM, 420 * _POINT_PER_MM)
+
+
 class Mode(Enum):
     SEPARATOR = "separator"
+    SEPARATOR_A4 = "separator-a4"
+    SEPARATOR_A3 = "separator-a3"
     ROTATE = "rotate"
+
+
+def _uses_separator(mode: Mode) -> bool:
+    return mode is not Mode.ROTATE
 
 
 @dataclass(frozen=True)
@@ -57,17 +68,17 @@ class Stack:
 
 def parse_stacks(stacks: Sequence[Stack]) -> list[Stack]:
     if not stacks:
-        raise PdfBuildError("Indiquez au moins un tas.")
+        raise PdfBuildError("Indiquez au moins une pile.")
     if len(stacks) > MAX_STACKS:
-        raise PdfBuildError(f"Le nombre de tas est limité à {MAX_STACKS}.")
+        raise PdfBuildError(f"Le nombre de piles est limité à {MAX_STACKS}.")
     parsed: list[Stack] = []
     for index, stack in enumerate(stacks, start=1):
         copies = stack.copies
         if isinstance(copies, bool) or not isinstance(copies, int) or copies < 1:
-            raise PdfBuildError(f"Le tas {index} doit avoir au moins une copie.")
+            raise PdfBuildError(f"La pile {index} doit avoir au moins une copie.")
         pages = stack.pages
         if isinstance(pages, bool) or not isinstance(pages, int) or pages < 1:
-            raise PdfBuildError(f"Le tas {index} n'a aucune page.")
+            raise PdfBuildError(f"La pile {index} n'a aucune page.")
         parsed.append(
             Stack(
                 copies=copies,
@@ -87,7 +98,7 @@ def output_page_count(stacks: Sequence[Stack], mode: Mode) -> int:
     total = 0
     last = len(stacks) - 1
     for index, stack in enumerate(stacks):
-        if mode is Mode.SEPARATOR:
+        if _uses_separator(mode):
             total += 2
         if stack.pages == 1:
             for copy_index in range(stack.copies):
@@ -131,14 +142,14 @@ def build_pdf(
     try:
         for index, stack in enumerate(stacks, start=1):
             if stack.source is None:
-                raise PdfBuildError(f"Le tas {index} n'a pas de fichier.")
-        needs_font = mode is Mode.SEPARATOR and any(stack.name.strip() for stack in stacks)
+                raise PdfBuildError(f"La pile {index} n'a pas de fichier.")
+        needs_font = _uses_separator(mode) and any(stack.name.strip() for stack in stacks)
         font_file = _font_file() if needs_font else None
         last = len(stacks) - 1
         for index, stack in enumerate(stacks):
             source = _document_for(documents, index + 1, stack)
-            if mode is Mode.SEPARATOR:
-                separator_size = _visual_size(source[0])
+            if _uses_separator(mode):
+                separator_size = _separator_size(mode, source[0])
                 _add_blank(out, separator_size)
                 _draw_mention(out[-1], stack.name, font_file)
                 _add_blank(out, separator_size)
@@ -179,9 +190,9 @@ def _document_for(
 ) -> pymupdf.Document:
     path = Path(stack.source) if stack.source is not None else None
     if path is None:
-        raise PdfBuildError(f"Le tas {stack_number} n'a pas de fichier.")
+        raise PdfBuildError(f"La pile {stack_number} n'a pas de fichier.")
     if not path.is_file():
-        raise PdfBuildError(f"Tas {stack_number} : fichier introuvable.")
+        raise PdfBuildError(f"Pile {stack_number} : fichier introuvable.")
     key = path.resolve()
     cached = documents.get(key)
     if cached is not None:
@@ -189,7 +200,7 @@ def _document_for(
     try:
         document = _open_source(path)
     except PdfBuildError as exc:
-        raise PdfBuildError(f"Tas {stack_number} : {exc}") from exc
+        raise PdfBuildError(f"Pile {stack_number} : {exc}") from exc
     documents[key] = document
     return document
 
@@ -211,6 +222,14 @@ def _open_source(source: Path | str) -> pymupdf.Document:
         document.close()
         raise PdfBuildError("Le PDF ne contient aucune page.")
     return document
+
+
+def _separator_size(mode: Mode, first_page: pymupdf.Page) -> tuple[float, float]:
+    if mode is Mode.SEPARATOR_A4:
+        return A4_SIZE
+    if mode is Mode.SEPARATOR_A3:
+        return A3_SIZE
+    return _visual_size(first_page)
 
 
 def _visual_size(page: pymupdf.Page) -> tuple[float, float]:

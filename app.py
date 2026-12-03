@@ -1,4 +1,4 @@
-"""Fenêtre de préparation d'un PDF d'impression en tas."""
+"""Fenêtre de préparation d'un PDF d'impression en piles."""
 
 from __future__ import annotations
 
@@ -19,6 +19,15 @@ from pdf_builder import (
 )
 
 
+# Largeurs fixes des trois premières colonnes, en pixels. La mention prend le reste.
+_PILE_COLUMNS = (
+    (56, (0, 8)),
+    (88, (0, 8)),
+    (320, (0, 8)),
+    (0, (0, 0)),
+)
+
+
 @dataclass
 class _Source:
     path: Path
@@ -29,8 +38,8 @@ class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Préparation d'impression")
-        self.minsize(820, 560)
-        self.geometry("920x640")
+        self.minsize(820, 540)
+        self.geometry("920x620")
 
         self.sources: list[_Source] = []
         self._rows: list[dict] = []
@@ -60,24 +69,23 @@ class App(tk.Tk):
 
         mode_frame = ttk.LabelFrame(root, text="Mode de séparation", padding=8)
         mode_frame.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-        ttk.Radiobutton(
-            mode_frame,
-            text="Feuille de séparation",
-            value=Mode.SEPARATOR.value,
-            variable=self.mode,
-            command=self._on_mode,
-        ).pack(side="left", padx=(0, 16))
-        ttk.Radiobutton(
-            mode_frame,
-            text="Rotation 180°",
-            value=Mode.ROTATE.value,
-            variable=self.mode,
-            command=self._on_mode,
-        ).pack(side="left")
+        for label, mode in (
+            ("Séparation A4", Mode.SEPARATOR_A4),
+            ("Séparation A3", Mode.SEPARATOR_A3),
+            ("Selon la première page", Mode.SEPARATOR),
+            ("Retournement 180°", Mode.ROTATE),
+        ):
+            ttk.Radiobutton(
+                mode_frame,
+                text=label,
+                value=mode.value,
+                variable=self.mode,
+                command=self._on_mode,
+            ).pack(anchor="w")
 
         count_row = ttk.Frame(root)
         count_row.grid(row=2, column=0, sticky="w", pady=8)
-        ttk.Label(count_row, text="Nombre de tas").pack(side="left")
+        ttk.Label(count_row, text="Nombre de piles").pack(side="left")
         self.stack_spin = ttk.Spinbox(
             count_row,
             from_=1,
@@ -92,10 +100,11 @@ class App(tk.Tk):
 
         header = ttk.Frame(root)
         header.grid(row=3, column=0, sticky="ew")
-        ttk.Label(header, text="Tas", width=6).pack(side="left")
-        ttk.Label(header, text="Copies", width=8).pack(side="left")
-        ttk.Label(header, text="Fichier", width=28).pack(side="left", padx=(8, 0))
-        ttk.Label(header, text="Mention").pack(side="left", padx=8)
+        self._configure_pile_columns(header)
+        for column, text in enumerate(("Pile", "Copies", "Fichier", "Mention")):
+            ttk.Label(header, text=text).grid(
+                row=0, column=column, sticky="w", padx=_PILE_COLUMNS[column][1]
+            )
 
         list_wrap = ttk.Frame(root)
         list_wrap.grid(row=4, column=0, sticky="nsew")
@@ -117,7 +126,7 @@ class App(tk.Tk):
 
         ttk.Label(
             root,
-            text="Prévu pour une impression recto-verso : une feuille = deux pages.",
+            text="Prévu pour une impression recto-verso : une feuille = deux pages. Sur l'imprimante, choisir recto-verso.",
         ).grid(row=5, column=0, sticky="w", pady=(8, 0))
         self.summary = ttk.Label(root, text="")
         self.summary.grid(row=6, column=0, sticky="w", pady=(4, 8))
@@ -128,6 +137,11 @@ class App(tk.Tk):
         self.generate_btn.pack(side="left")
         self.status = ttk.Label(actions, text="")
         self.status.pack(side="left", padx=12)
+        ttk.Button(actions, text="Quitter", command=self.destroy).pack(side="right")
+
+    def _configure_pile_columns(self, frame: ttk.Frame) -> None:
+        for index, (minsize, _pad) in enumerate(_PILE_COLUMNS):
+            frame.columnconfigure(index, minsize=minsize, weight=1 if index == 3 else 0)
 
     def _stretch_rows(self, event: tk.Event) -> None:
         self.canvas.itemconfigure(self.canvas_window, width=event.width)
@@ -249,7 +263,7 @@ class App(tk.Tk):
             for child in self.rows_frame.winfo_children():
                 child.destroy()
             self._rows.clear()
-            names_enabled = self._current_mode() is Mode.SEPARATOR
+            names_enabled = self._current_mode() is not Mode.ROTATE
             default_source = self.sources[0].path if self.sources else None
             for index in range(count):
                 if index < len(previous):
@@ -272,10 +286,13 @@ class App(tk.Tk):
     ) -> None:
         frame = ttk.Frame(self.rows_frame)
         frame.pack(fill="x", pady=2)
-        ttk.Label(frame, text=str(number), width=6).pack(side="left")
+        self._configure_pile_columns(frame)
+        ttk.Label(frame, text=str(number)).grid(
+            row=0, column=0, sticky="w", padx=_PILE_COLUMNS[0][1]
+        )
         copies_var = tk.StringVar(value=copies or "1")
         spin = ttk.Spinbox(frame, from_=1, to=9999, width=6, textvariable=copies_var)
-        spin.pack(side="left")
+        spin.grid(row=0, column=1, sticky="w", padx=_PILE_COLUMNS[1][1])
         spin.configure(command=lambda: self.after_idle(self._refresh_summary))
         spin.bind("<KeyRelease>", lambda _event: self._refresh_summary())
         source_var = tk.StringVar(value=self._label_for_path(source_path))
@@ -283,13 +300,13 @@ class App(tk.Tk):
             frame,
             textvariable=source_var,
             state="readonly",
-            width=32,
+            width=1,
             values=[self._source_label(source) for source in self.sources],
         )
-        combo.pack(side="left", padx=(8, 0))
+        combo.grid(row=0, column=2, sticky="ew", padx=_PILE_COLUMNS[2][1])
         name_var = tk.StringVar(value=name)
-        entry = ttk.Entry(frame, textvariable=name_var, width=24)
-        entry.pack(side="left", padx=8, fill="x", expand=True)
+        entry = ttk.Entry(frame, textvariable=name_var)
+        entry.grid(row=0, column=3, sticky="ew", padx=_PILE_COLUMNS[3][1])
         if not names_enabled:
             entry.configure(state="disabled")
         entry.bind("<KeyRelease>", lambda _event: self._refresh_summary())
@@ -318,14 +335,14 @@ class App(tk.Tk):
 
     def _stacks(self) -> list[Stack]:
         stacks: list[Stack] = []
-        use_names = self._current_mode() is Mode.SEPARATOR
+        use_names = self._current_mode() is not Mode.ROTATE
         for index, row in enumerate(self._rows, start=1):
             raw = row["copies_var"].get().strip()
             if not raw.isdigit() or int(raw) < 1:
-                raise PdfBuildError(f"Le tas {index} doit avoir au moins une copie.")
+                raise PdfBuildError(f"La pile {index} doit avoir au moins une copie.")
             source = self._source_for(row["source_path"])
             if source is None:
-                raise PdfBuildError(f"Le tas {index} n'a pas de fichier.")
+                raise PdfBuildError(f"La pile {index} n'a pas de fichier.")
             name = row["name_var"].get() if use_names else ""
             stacks.append(
                 Stack(copies=int(raw), pages=source.pages, name=name, source=source.path)
@@ -349,8 +366,9 @@ class App(tk.Tk):
             self.summary.configure(text=str(exc))
             return
         page_word = "page" if pages == 1 else "pages"
+        pile_word = "pile" if len(stacks) == 1 else "piles"
         self.summary.configure(
-            text=f"{len(stacks)} tas, {copies} {copy_word}, {pages} {page_word} en sortie"
+            text=f"{len(stacks)} {pile_word}, {copies} {copy_word}, {pages} {page_word} en sortie"
         )
 
     def _suggested_name(self, stacks: list[Stack]) -> tuple[str, str]:
@@ -374,7 +392,7 @@ class App(tk.Tk):
         try:
             stacks = self._stacks()
         except PdfBuildError as exc:
-            messagebox.showerror("Tas invalides", str(exc))
+            messagebox.showerror("Piles invalides", str(exc))
             return
         initialfile, initialdir = self._suggested_name(stacks)
         dest = filedialog.asksaveasfilename(
