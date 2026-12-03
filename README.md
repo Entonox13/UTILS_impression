@@ -1,0 +1,75 @@
+# Préparation d'impression
+
+Ce programme prépare l'impression de plusieurs exemplaires d'un même PDF, rangés en piles. Vous indiquez le nombre de piles et le nombre d'exemplaires dans chacune. Il enregistre un nouveau PDF, prêt à être imprimé en recto-verso. Il n'envoie rien à l'imprimante.
+
+## Télécharger
+
+Aucun des deux fichiers ne s'installe. On le télécharge, puis on le lance.
+
+- [Télécharger pour Windows](https://github.com/Entonox13/UTILS_impression/releases/latest/download/Preparation-impression.exe) : un seul fichier, `Preparation-impression.exe`
+- [Télécharger pour Linux](https://github.com/Entonox13/UTILS_impression/releases/latest/download/Preparation-impression-x86_64.AppImage) : un seul fichier, `Preparation-impression-x86_64.AppImage`
+
+Les deux liens pointent vers la [version courante](https://github.com/Entonox13/UTILS_impression/releases/latest), remplacée à chaque envoi sur la branche `main`. Le premier envoi met quelques minutes à construire les fichiers : les liens répondent une fois cette construction terminée.
+
+Sous Windows, le premier lancement est un peu plus long. Windows peut aussi afficher un avertissement, parce que le fichier n'est pas signé. Choisir **Informations complémentaires**, puis **Exécuter quand même**.
+
+Sous Linux, rendre le fichier exécutable (clic droit, Propriétés, autoriser l'exécution), puis double-cliquer. En ligne de commande :
+
+```bash
+chmod +x Preparation-impression-x86_64.AppImage
+./Preparation-impression-x86_64.AppImage
+```
+
+## Notice
+
+### Ce que vous préparez
+
+Une **pile** est un groupe d'exemplaires que vous voulez retrouver ensemble à la sortie de l'imprimante. Chaque pile a son propre nombre d'exemplaires. Un exemplaire, c'est le document entier, de la première page à la dernière, répété autant de fois que demandé.
+
+Le PDF produit est fait pour une impression **recto-verso**. Une feuille de papier correspond à deux pages du fichier : le recto, puis le verso. Imprimez le résultat en recto-verso. En recto seul, les feuilles de séparation et l'enchaînement des pages ne tombent plus juste.
+
+### La fenêtre
+
+1. **Parcourir…** et choisir le PDF à imprimer. Le nombre de pages du document s'affiche.
+2. Choisir comment séparer les piles.
+3. Indiquer le **nombre de piles**. Une ligne apparaît pour chacune.
+4. Sur chaque ligne, indiquer le **nombre d'exemplaires**. En mode feuille, la **mention** est le nom imprimé sur la feuille qui précède cette pile. Une mention vide laisse cette feuille blanche.
+5. Le résumé annonce combien de pages aura le fichier.
+6. **Générer le PDF…** propose d'enregistrer `nom_original_impression.pdf`.
+
+### Séparer les piles par une feuille
+
+Une feuille entière est placée devant chaque pile, y compris la première. Le nom de la pile est au recto, le verso reste blanc. Cette feuille sert à retrouver la pile dans le tas de papier.
+
+Les exemplaires d'une même pile se suivent sans feuille blanche entre eux. Si le document a un nombre impair de pages, l'exemplaire suivant commence au verso du précédent. La pile suivante, elle, commence toujours sur une feuille neuve.
+
+Exemple. Un document de 3 pages, une pile « Accueil » d'un exemplaire, puis une pile « Atelier » de deux exemplaires :
+
+- une feuille marquée Accueil
+- l'exemplaire Accueil
+- une feuille marquée Atelier
+- les deux exemplaires Atelier, à la suite
+
+### Séparer les piles en les tournant
+
+Il n'y a pas de feuille intercalaire. La première pile est dans le sens du document, la deuxième est tournée de 180°, la troisième reprend le sens du document, et ainsi de suite. En prenant la liasse, on voit où une pile s'arrête parce que le texte change de sens. Les champs de mention ne servent pas dans ce mode.
+
+Là aussi, une nouvelle pile commence sur une feuille neuve.
+
+## Pour modifier le programme
+
+Le reste de cette page concerne le code. La notice ci-dessus suffit pour utiliser l'outil.
+
+Prérequis : Python 3, les paquets `python3-tk` et `python3-venv`, et PyMuPDF série 1.
+
+```bash
+sudo apt install python3-tk python3-venv
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python3 app.py
+```
+
+Tests : `python3 -m unittest tests/test_pdf_builder.py`.
+
+La construction automatique est décrite dans [devbook.md](devbook.md). Le suivi des constructions est sur la page [Actions](https://github.com/Entonox13/UTILS_impression/actions/workflows/build.yml). Le besoin d'origine est dans [cahier des charges.txt](cahier%20des%20charges.txt).

@@ -1,0 +1,5 @@
+ application python permettant la préparation d'impression
+ à partir d'un document pdf qu'il faut imprimer
+ utilisateur défini un nombre X de "tas", puis un nombre Y de copie dans chaque "tas"
+ l'utilitaire prépare un nouveau fichier pdf avec X*Y copies du pdf d'origine
+ choix de l'utilisateur du mode de séparation des "tas": ajout d'une feuille blanche, ou inversion du sens des copies à chaque "tas"

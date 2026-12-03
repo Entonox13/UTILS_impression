@@ -1,0 +1,117 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-exe:
+    name: Exécutable Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller>=6.11,<7"
+
+      - name: Tkinter disponible
+        run: python -c "import tkinter"
+
+      - name: Tests
+        run: python -m unittest tests/test_pdf_builder.py
+
+      - name: Exe en un seul fichier
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name Preparation-impression --collect-all pymupdf --add-data "fonts;fonts" app.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Preparation-impression-windows
+          path: dist/Preparation-impression.exe
+          if-no-files-found: error
+
+  linux-appimage:
+    name: AppImage Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paquets système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-pip python3-venv python3-dev binutils curl
+
+      # Le Python de setup-python est compilé sans Tcl/Tk. On utilise celui
+      # d'Ubuntu, qui charge tkinter une fois python3-tk installé.
+      - name: Dépendances Python
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt "pyinstaller>=6.11,<7"
+
+      - name: Tkinter disponible
+        run: .venv/bin/python -c "import tkinter"
+
+      - name: Tests
+        run: .venv/bin/python -m unittest tests/test_pdf_builder.py
+
+      - name: Dossier PyInstaller
+        run: |
+          export TCL_LIBRARY=/usr/share/tcltk/tcl8.6
+          export TK_LIBRARY=/usr/share/tcltk/tk8.6
+          .venv/bin/python -m PyInstaller --noconfirm --clean --onedir --windowed --name preparation-impression --collect-all pymupdf --add-data "fonts:fonts" app.py
+
+      - name: AppImage
+        run: sh packaging/build-appimage.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Preparation-impression-linux
+          path: dist/Preparation-impression-x86_64.AppImage
+          if-no-files-found: error
+
+  publication:
+    name: Publication
+    needs: [windows-exe, linux-appimage]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Rassembler les fichiers
+        run: |
+          mkdir -p publish
+          find dist -type f \( -name 'Preparation-impression.exe' -o -name 'Preparation-impression-x86_64.AppImage' \) -exec cp -v {} publish/ \;
+          test -f publish/Preparation-impression.exe
+          test -f publish/Preparation-impression-x86_64.AppImage
+
+      - uses: ncipollo/release-action@v1
+        with:
+          tag: continu
+          name: Version courante
+          allowUpdates: true
+          replacesArtifacts: true
+          artifactErrorsFailBuild: true
+          makeLatest: true
+          body: |
+            Fichiers prêts à lancer, sans installation.
+            Windows : Preparation-impression.exe
+            Linux : Preparation-impression-x86_64.AppImage
+          artifacts: publish/*

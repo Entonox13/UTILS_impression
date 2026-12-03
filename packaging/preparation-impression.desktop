@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Préparation d'impression
+Comment=Prépare un PDF d'impression en tas
+Exec=preparation-impression
+Icon=preparation-impression
+Categories=Office;
+Terminal=false
+StartupNotify=true
