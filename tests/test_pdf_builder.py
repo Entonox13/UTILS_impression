@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import os
 import sys
 import tempfile
@@ -79,10 +80,11 @@ class OutputPageCountTests(unittest.TestCase):
 
 class BuildPdfTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.dir = Path(self.temp.name)
 
     def tearDown(self) -> None:
+        gc.collect()
         self.temp.cleanup()
 
     def _source(self, name: str, pages: list[tuple[float, float]]) -> Path:

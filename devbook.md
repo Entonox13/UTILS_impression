@@ -71,3 +71,7 @@ Chaque copie est une nouvelle page, et cette page pointe vers les flux de conten
 Sur la branche `main`, un troisième job publie ces deux fichiers dans la release « Version courante », tag `continu`, marquée comme dernière version. Les liens du README (`/releases/latest/download/...`) pointent donc toujours vers le dernier envoi sur `main`. Chaque nouvel envoi remplace les fichiers de cette release.
 
 Ubuntu n'utilise pas le Python de `setup-python`, compilé sans Tcl/Tk. Il installe `python3-tk` et construit avec le Python du système. DejaVu Sans est dans `fonts/` pour que la mention fonctionne dans l'exe, où les chemins `/usr/share/fonts` n'existent pas.
+
+### 2026-12-03 — Premier build GitHub
+
+L'AppImage s'est construite (environ 38 Mo, artefact du run). L'exe Windows non : le test d'un PDF illisible laissait le fichier verrouillé, et la suppression du dossier temporaire échouait. `gc.collect()` après l'échec d'ouverture, et un nettoyage de test qui ignore ce verrou, corrigent ça. La publication n'a pas eu lieu, elle attend les deux fichiers.

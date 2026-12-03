@@ -7,6 +7,7 @@ s'enchaînent sans page vide. Un tas suivant commence toujours sur un recto.
 
 from __future__ import annotations
 
+import gc
 import sys
 from dataclasses import dataclass
 from enum import Enum
@@ -142,6 +143,8 @@ def _open_source(source: Path | str) -> pymupdf.Document:
     try:
         document = pymupdf.open(path)
     except Exception as exc:
+        # Sous Windows, MuPDF peut garder le fichier ouvert après l'échec.
+        gc.collect()
         raise PdfBuildError("PDF illisible.") from exc
     if document.is_encrypted and not document.authenticate(""):
         document.close()
