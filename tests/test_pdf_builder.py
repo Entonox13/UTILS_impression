@@ -142,6 +142,30 @@ class BuildPdfTests(unittest.TestCase):
             ],
         )
 
+    def test_one_page_copies_each_get_a_blank_back(self) -> None:
+        source = self._source("une.pdf", [(320, 480)], ["RECTO"])
+        dest = self.dir / "sortie.pdf"
+        stacks = [stack(3, 1, "Fiche", source)]
+        count = build_pdf(stacks, Mode.SEPARATOR, dest)
+        self.assertEqual(count, output_page_count(stacks, Mode.SEPARATOR))
+        self.assertEqual(
+            _tokens(dest),
+            ["Fiche", "BLANK", "RECTO", "BLANK", "RECTO", "BLANK", "RECTO"],
+        )
+        sizes = _sizes(dest)
+        self.assertEqual(sizes[2], (320, 480))
+        self.assertEqual(sizes[3], (320, 480))
+        self.assertEqual(sizes[5], (320, 480))
+
+    def test_one_page_copies_rotate_without_trailing_blank(self) -> None:
+        source = self._source("une.pdf", [(595, 842)], ["RECTO"])
+        dest = self.dir / "sortie.pdf"
+        stacks = [stack(2, 1, source=source)]
+        count = build_pdf(stacks, Mode.ROTATE, dest)
+        self.assertEqual(count, 3)
+        self.assertEqual(_tokens(dest), ["RECTO", "BLANK", "RECTO"])
+        self.assertEqual(_rotations(dest), [0, 0, 0])
+
     def test_separator_one_page_two_stacks(self) -> None:
         source = self._source("une.pdf", [(595, 842)])
         dest = self.dir / "sortie.pdf"
@@ -236,9 +260,10 @@ class BuildPdfTests(unittest.TestCase):
             ]
             self.assertEqual(len(content_ids), 20)
             self.assertEqual(set(content_ids), {content_ids[0]})
+            self.assertEqual(produced.page_count, output_page_count(stacks, Mode.ROTATE))
             self.assertEqual(
                 [item.rotation for item in produced],
-                [0] * 10 + [180] * 10,
+                [0] * 20 + [180, 0] * 9 + [180],
             )
         finally:
             produced.close()

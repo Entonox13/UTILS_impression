@@ -9,7 +9,8 @@ Notes de développement et journal. Le [README](README.md) décrit le produit. C
 - Impression recto-verso uniquement. Une feuille physique = deux pages consécutives du PDF. Le recto est la page impaire, le verso la page paire.
 - Interface graphique seule, en français. Pas de ligne de commande, pas d'envoi à l'imprimante.
 - Le nombre de copies est propre à chaque tas. Une copie est le document entier, pages dans l'ordre d'origine, répétée telle quelle (ABC ABC, pas AA BB CC).
-- Les copies d'un même tas se suivent sans page vide. Si le document a un nombre impair de pages, la copie suivante commence au verso de la précédente.
+- Les copies d'un document de plusieurs pages se suivent sans page vide. Si ce document a un nombre impair de pages, la copie suivante commence au verso de la précédente.
+- Un document d'une seule page est un recto. Chaque copie est suivie d'un verso blanc, au format de cette page, sauf après la toute dernière page du fichier produit.
 - Mode feuille : une feuille de séparation devant chaque tas, y compris le premier. Mention centrée au recto, verso blanc. Mention vide ou composée d'espaces = feuille entièrement blanche.
 - Mode rotation : pas de feuille de séparation. Tas 1, 3, 5… dans le sens d'origine. Tas 2, 4, 6… : 180° ajoutés à la rotation déjà portée par chaque page. Les champs de mention sont inactifs.
 - Un tas suivant commence toujours sur un nouveau recto. Si le tas courant se termine sur un recto, une page blanche est ajoutée : c'est le verso de la dernière page de contenu, au même format que cette page. Rien n'est ajouté après le dernier tas.
@@ -22,8 +23,8 @@ Notes de développement et journal. Le [README](README.md) décrit le produit. C
 `output_page_count` et `build_pdf` appliquent la même règle. Pour chaque tas, dans l'ordre :
 
 1. En mode feuille, ajouter deux pages (recto de mention, verso blanc).
-2. Ajouter Y fois toutes les pages du document. En mode rotation, tourner ces pages de 180° lorsque le tas est pair (2, 4, 6…).
-3. Si un autre tas suit et que le nombre de pages écrites est impair, ajouter une page blanche.
+2. Ajouter Y fois toutes les pages du document. En mode rotation, tourner ces pages de 180° lorsque le tas est pair (2, 4, 6…). Si le document n'a qu'une page, ajouter un verso blanc après chaque copie tant qu'une page suit dans le fichier.
+3. Si le document a plusieurs pages, qu'un autre tas suit et que le nombre de pages écrites est impair, ajouter une page blanche.
 
 Le départ se fait à zéro page, donc la première feuille commence sur un recto. Le remplissage de l'étape 3 ramène le compte à un nombre pair, et le tas suivant commence lui aussi sur un recto.
 
@@ -79,3 +80,7 @@ L'AppImage s'est construite (environ 38 Mo, artefact du run). L'exe Windows non 
 ### 2026-12-03 — Plusieurs PDF
 
 Chaque tas porte son fichier et son nombre de pages. `build_pdf` ouvre chaque chemin une seule fois, donc les copies d'un même PDF restent des références. La feuille de séparation prend le format de la première page de ce fichier. La fenêtre a une liste de documents et, sur chaque ligne de tas, une liste déroulante. Vingt tests passent, dont deux fichiers de longueurs différentes et deux contenus distincts. La fenêtre a été ouverte : sans PDF le résumé le dit, deux tas (3 pages puis 1 page en deux exemplaires) annoncent 10 pages, retirer un fichier ramène les tas au premier restant.
+
+### 2026-12-03 — Document d'un seul recto
+
+Deux copies d'un PDF d'une page tombaient au recto et au verso de la même feuille. Chaque copie d'un document d'une page est maintenant suivie d'un verso blanc, sauf après la dernière page du fichier. Le décompte et l'assemblage suivent la même règle. Deux tests couvrent trois copies avec feuille de séparation, et deux copies en rotation sans page blanche finale.

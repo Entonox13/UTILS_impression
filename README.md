@@ -41,7 +41,11 @@ Le PDF produit est fait pour une impression **recto-verso**. Une feuille de papi
 
 Une feuille entière est placée devant chaque pile, y compris la première. Le nom de la pile est au recto, le verso reste blanc. Cette feuille sert à retrouver la pile dans le tas de papier.
 
-Les exemplaires d'une même pile se suivent sans feuille blanche entre eux. Si le document a un nombre impair de pages, l'exemplaire suivant commence au verso du précédent. La pile suivante, elle, commence toujours sur une feuille neuve.
+Les exemplaires d'une même pile se suivent sans feuille blanche entre eux. Si le document a un nombre impair de pages, l'exemplaire suivant commence au verso du précédent.
+
+Un document d'une seule page est un recto. Chaque exemplaire a alors son verso blanc, et l'exemplaire suivant commence sur une feuille neuve. Rien n'est ajouté après le dernier exemplaire du fichier : l'imprimante laisse ce verso vide.
+
+La pile suivante commence toujours sur une feuille neuve.
 
 Exemple. Le sujet du cours (3 pages), une pile « Accueil » d'un exemplaire, puis les exercices (un autre PDF), une pile « Atelier » de deux exemplaires :
 

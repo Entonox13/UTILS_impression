@@ -1,8 +1,10 @@
 """Assemblage d'un PDF d'impression recto-verso en tas.
 
 Une feuille physique occupe deux pages consécutives : le recto est une page
-impaire (1, 3, 5…), le verso la page paire qui suit. Les copies d'un même tas
-s'enchaînent sans page vide. Un tas suivant commence toujours sur un recto.
+impaire (1, 3, 5…), le verso la page paire qui suit. Les copies d'un document
+de plusieurs pages s'enchaînent sans page vide. Un document d'une seule page
+est un recto : chaque copie, sauf la toute dernière du fichier, est suivie
+d'un verso blanc. Un tas suivant commence toujours sur un recto.
 """
 
 from __future__ import annotations
@@ -87,6 +89,13 @@ def output_page_count(stacks: Sequence[Stack], mode: Mode) -> int:
     for index, stack in enumerate(stacks):
         if mode is Mode.SEPARATOR:
             total += 2
+        if stack.pages == 1:
+            for copy_index in range(stack.copies):
+                total += 1
+                another_copy = copy_index != stack.copies - 1 or index != last
+                if another_copy and total % 2 == 1:
+                    total += 1
+            continue
         total += stack.pages * stack.copies
         if index != last and total % 2 == 1:
             total += 1
@@ -134,9 +143,14 @@ def build_pdf(
                 _draw_mention(out[-1], stack.name, font_file)
                 _add_blank(out, separator_size)
             rotate = mode is Mode.ROTATE and index % 2 == 1
-            for _copy in range(stack.copies):
+            for copy_index in range(stack.copies):
                 _append_document(out, source, rotate)
-            if index != last and out.page_count % 2 == 1:
+                if stack.pages != 1:
+                    continue
+                another_copy = copy_index != stack.copies - 1 or index != last
+                if another_copy and out.page_count % 2 == 1:
+                    _add_blank(out, _visual_size(out[-1]))
+            if stack.pages != 1 and index != last and out.page_count % 2 == 1:
                 _add_blank(out, _visual_size(out[-1]))
         page_count = out.page_count
         out.save(dest_path, garbage=4, deflate=True)
